@@ -12,57 +12,31 @@ internal static class CraftingListHelpers
 {
     internal static ConcurrentDictionary<uint, bool> SelectedRecipesCraftable = new();
 
-    public static void AddRecipeIngredientsToList(Recipe? recipe, ref Dictionary<uint, int> ingredientList, bool addSublist = true, NewCraftingList? selectedList = null)
+    /// <param name="quantity">
+    ///     How many times the recipe is made. When not given, it's looked up on <paramref name="selectedList"/>
+    ///     (or 1 without a list); callers walking a list's own entries should pass it, as the lookup searches the list.
+    /// </param>
+    public static void AddRecipeIngredientsToList(Recipe? recipe, ref Dictionary<uint, int> ingredientList, bool addSublist = true, NewCraftingList? selectedList = null, int? quantity = null)
     {
         try
         {
             if (recipe == null) return;
 
-            if (selectedList != null)
+            quantity ??= selectedList is null
+                ? 1
+                : selectedList.Recipes.First(x => x.ID == recipe.Value.RowId).Quantity;
+
+            foreach (var ing in recipe.Value.Ingredients().Where(x => x.Amount > 0 && x.Item.RowId != 0))
             {
-                var quantity = selectedList.Recipes.First(x => x.ID == recipe.Value.RowId).Quantity;
-                foreach (var ing in recipe.Value.Ingredients().Where(x => x.Amount > 0 && x.Item.RowId != 0))
-                {
-                    if (ingredientList.ContainsKey(ing.Item.RowId))
-                    {
-                        ingredientList[ing.Item.RowId] += ing.Amount * quantity;
-                    }
-                    else
-                    {
-                        ingredientList.TryAdd(ing.Item.RowId, ing.Amount * quantity);
-                    }
+                var amount = ing.Amount * quantity.Value;
+                if (!ingredientList.TryAdd(ing.Item.RowId, amount))
+                    ingredientList[ing.Item.RowId] += amount;
 
-                    var name = LuminaSheets.ItemSheet[ing.Item.RowId].Name.ToString();
-                    SelectedRecipesCraftable[ing.Item.RowId] = LuminaSheets.recipeLookup!.Contains(name);
+                var name = LuminaSheets.ItemSheet[ing.Item.RowId].Name.ToString();
+                SelectedRecipesCraftable[ing.Item.RowId] = LuminaSheets.recipeLookup!.Contains(name);
 
-                    if (addSublist && GetIngredientRecipe(ing.Item.RowId) is { } subRecipe)
-                    {
-                        AddRecipeIngredientsToList(subRecipe, ref ingredientList);
-                    }
-
-                }
-            }
-            else
-            {
-                foreach (var ing in recipe.Value.Ingredients().Where(x => x.Amount > 0 && x.Item.RowId != 0))
-                {
-                    if (ingredientList.ContainsKey(ing.Item.RowId))
-                    {
-                        ingredientList[ing.Item.RowId] += ing.Amount;
-                    }
-                    else
-                    {
-                        ingredientList.TryAdd(ing.Item.RowId, ing.Amount);
-                    }
-
-                    var name = LuminaSheets.ItemSheet[ing.Item.RowId].Name.ToString();
-                    SelectedRecipesCraftable[ing.Item.RowId] = LuminaSheets.recipeLookup!.Contains(name);
-
-                    if (addSublist && GetIngredientRecipe(ing.Item.RowId) is { } subRecipe)
-                    {
-                        AddRecipeIngredientsToList(subRecipe, ref ingredientList);
-                    }
-                }
+                if (addSublist && GetIngredientRecipe(ing.Item.RowId) is { } subRecipe)
+                    AddRecipeIngredientsToList(subRecipe, ref ingredientList);
             }
         }
         catch (Exception ex)
@@ -74,10 +48,9 @@ internal static class CraftingListHelpers
     public static Recipe? GetIngredientRecipe(uint ingredient, int craftType = -1)
     {
         var recipes = LuminaSheets.RecipesByResultItem![ingredient];
-        if (craftType != -1 && recipes.TryGetFirst(x => x.CraftType.RowId == craftType, out var byType))
-            return byType;
-        else
-            return recipes.FirstOrNull(x => true);
+        return craftType != -1 && recipes.TryGetFirst(x => x.CraftType.RowId == craftType, out var byType)
+            ? byType
+            : recipes.FirstOrNull(x => true);
     }
 
     public static void TidyUpList(NewCraftingList list)
@@ -87,7 +60,7 @@ internal static class CraftingListHelpers
         foreach (var recipe in list.Recipes)
         {
             Recipe r = LuminaSheets.RecipeSheet[recipe.ID];
-            AddRecipeIngredientsToList(r, ref tempMaterialList, false, list);
+            AddRecipeIngredientsToList(r, ref tempMaterialList, false, list, recipe.Quantity);
         }
 
         // recipeId -> quantity, fed to the pure trim core and written back afterwards.

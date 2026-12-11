@@ -1,5 +1,4 @@
 ﻿using Artisan.RawInformation;
-using Artisan.UI;
 using ECommons.DalamudServices;
 using Lumina.Excel.Sheets;
 using LuminaSupplemental.Excel.Model;
@@ -18,7 +17,6 @@ namespace Artisan.CraftingLists
 {
     internal class PremadeLists
     {
-        public ListFolders? PremadesUI;
         public List<QuestRequiredItem> RequiredItems
         {
             get
@@ -83,7 +81,7 @@ namespace Artisan.CraftingLists
             {
                 TryLoadFromFile();
                 bool needToUpdate = false;
-                foreach (var questCats in Svc.Data.GetExcelSheet<Quest>().Where(x => x.JournalGenre.RowId is >= 165 and <= 172).GroupBy(x => x.JournalGenre.RowId).OrderBy(x => x.Key))
+                foreach (var questCats in LuminaSheets.Sheet<Quest>().Where(x => x.JournalGenre.RowId is >= 165 and <= 172).GroupBy(x => x.JournalGenre.RowId).OrderBy(x => x.Key))
                 {
                     foreach (var quest in questCats.OrderBy(x => x.ClassJobLevel.First()))
                     {
@@ -147,7 +145,6 @@ namespace Artisan.CraftingLists
                 PremadeCraftingLists.Clear();
                 PremadeCraftingLists.AddRange(classQuests);
                 PremadeCraftingLists.AddRange(others);
-                PremadesUI = new(PremadeCraftingLists, true);
             });
         }
 
@@ -163,7 +160,7 @@ namespace Artisan.CraftingLists
                     continue;
                 }
 
-                var rowFound = Svc.Data.GetExcelSheet<RecipeNotebookList>().TryGetRow(i, out var recipes);
+                var rowFound = LuminaSheets.Sheet<RecipeNotebookList>().TryGetRow(i, out var recipes);
 
                 if (rowFound)
                 {
@@ -179,7 +176,7 @@ namespace Artisan.CraftingLists
                     var recipesToAdd = new List<ListItem>();
                     foreach (var recipe in recipes.Recipe.Where(x => x.IsValid && x.RowId != 0))
                     {
-                        Svc.Log.Debug($"Adding {recipe.Value.ItemResult.Value.Name} to {list.Name}");
+                        Svc.Log.Debug($"Adding {recipe.Value.ItemResult.Localized().Name} to {list.Name}");
                         CraftingListUI.AddAllSubcrafts(recipe.Value, list, recipe.Value.ItemResult.Value.IsCollectable ? 6 : 1);
                         recipesToAdd.Add(new ListItem()
                         {

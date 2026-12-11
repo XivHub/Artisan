@@ -61,10 +61,10 @@ public unsafe static class PreCrafting
                 _cosmicCallback?.Enable();
 
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 ReloadedShitItself = true;
-                Svc.Framework.RunOnTick(() => DuoLog.Error("Artisan has failed to initialise a memory hook due to a bug in a third party library. Some functionality may not work correctly. Please restart your game to try and resolve."), TimeSpan.FromSeconds(3));
+                Svc.Framework.RunOnTick(() => DuoLog.Error(CraftingStrings.ArtisanHasFailedToInitialiseAMemory), TimeSpan.FromSeconds(3));
             }
         }
     }
@@ -142,7 +142,7 @@ public unsafe static class PreCrafting
     {
         try
         {
-            Svc.Log.Debug($"Starting {type} crafting: {recipe.RowId} '{recipe.ItemResult.Value.Name.ToDalamudString()}'");
+            Svc.Log.Debug($"Starting {type} crafting: {recipe.RowId} '{recipe.ItemResult.Localized().Name.ToDalamudString()}'");
 
             var requiredClass = (Job)((uint)Job.CRP + recipe.CraftType.RowId);
             var config = P.Config.RecipeConfigs.GetValueOrDefault(recipe.RowId) ?? new();
@@ -157,13 +157,13 @@ public unsafe static class PreCrafting
             // handle errors when we're forbidden from rectifying them automatically
             if (P.Config.DontEquipItems && needClassChange)
             {
-                DuoLog.Error($"Can't craft {recipe.ItemResult.Value.Name.ToDalamudString()}: wrong class, {requiredClass} needed");
+                DuoLog.Error(string.Format(CraftingStrings.CantCraftXWrongClassXNeeded, recipe.ItemResult.Localized().Name.ToDalamudString(), requiredClass));
                 PauseOrDisableModes();
                 return;
             }
             if (P.Config.DontEquipItems && needEquipItem)
             {
-                DuoLog.Error($"Can't craft {recipe.ItemResult.Value.Name.ToDalamudString()}: required item {recipe.ItemRequired.Value.Name} not equipped");
+                DuoLog.Error(string.Format(CraftingStrings.CantCraftXRequiredItemXNot, recipe.ItemResult.Localized().Name.ToDalamudString(), recipe.ItemRequired.Localized().Name));
                 PauseOrDisableModes();
                 return;
             }
@@ -191,7 +191,7 @@ public unsafe static class PreCrafting
             {
                 List<string> missingIngredients = MissingIngredients(recipe);
 
-                DuoLog.Error($"Not all ingredients for {recipe.ItemResult.Value.Name.ToDalamudString()} found.\r\nMissing: {string.Join(", ", missingIngredients)}");
+                DuoLog.Error(string.Format(CraftingStrings.NotAllIngredientsForXFoundMissing, recipe.ItemResult.Localized().Name.ToDalamudString(), string.Join(", ", missingIngredients)));
                 return;
             }
 
@@ -247,7 +247,7 @@ public unsafe static class PreCrafting
     {
         List<string> missingConsumables = MissingConsumables(config);
 
-        DuoLog.Error($"Can't craft {recipe.ItemResult.Value.Name.ToDalamudString()}: required consumables not up and missing {string.Join(", ", missingConsumables)}");
+        DuoLog.Error(string.Format(CraftingStrings.CantCraftXRequiredConsumablesNotUp, recipe.ItemResult.Localized().Name.ToDalamudString(), string.Join(", ", missingConsumables)));
     }
 
     internal static bool NeedsConsumablesCheck(CraftType type, RecipeConfig? config, Recipe recipe)
@@ -375,7 +375,7 @@ public unsafe static class PreCrafting
 
         if (equipGearsetLoops >= 5)
         {
-            DuoLog.Error("Unable to switch gearsets.");
+            DuoLog.Error(CraftingStrings.UnableToSwitchGearsets);
             return TaskResult.Abort;
         }
 
@@ -408,7 +408,7 @@ public unsafe static class PreCrafting
             }
         }
 
-        DuoLog.Error($"Failed to find gearset for {job}");
+        DuoLog.Error(string.Format(CraftingStrings.FailedToFindGearsetForX, job));
         return TaskResult.Abort;
     }
 
@@ -423,7 +423,7 @@ public unsafe static class PreCrafting
         var pos = FindItemInInventory(ItemId, [InventoryType.Inventory1, InventoryType.Inventory2, InventoryType.Inventory3, InventoryType.Inventory4, InventoryType.ArmoryMainHand, InventoryType.ArmoryHands]);
         if (pos == null)
         {
-            DuoLog.Error($"Failed to find item {itemSheet.Name} (ID: {ItemId}) in inventory");
+            DuoLog.Error(string.Format(CraftingStrings.FailedToFindItemXIDX, itemSheet.Name, ItemId));
             Endurance.ToggleEndurance(false);
             if (CraftingListUI.Processing)
                 CraftingListFunctions.Paused = true;
@@ -623,10 +623,10 @@ public unsafe static class PreCrafting
     private static void StartCraftingFromSynth(int eventParam)
     {
         var re = Operations.GetSelectedRecipeEntry();
-        var recipe = re != null ? Svc.Data.GetExcelSheet<Recipe>()?.GetRow(re->RecipeId) : null;
+        var recipe = re != null ? LuminaSheets.Sheet<Recipe>()?.GetRow(re->RecipeId) : null;
         if (recipe != null)
             StartCrafting(recipe.Value, eventParam is 14 ? CraftType.Normal : eventParam is 15 ? CraftType.Quick : CraftType.Trial);
         else
-            DuoLog.Error($"Somehow recipe is null. Please report this on the Discord.");
+            DuoLog.Error(CraftingStrings.SomehowRecipeIsNullPleaseReportThis);
     }
 }
