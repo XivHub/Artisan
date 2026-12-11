@@ -259,14 +259,25 @@ internal static class ResumeFix
 
     // ---- entry points used by the three hotspots ---------------------------
 
+    // Crafts the list plans for recipes making `item`: the rows StartList expands into ExpandedList
+    // (rows marked Skipping are left out). Read from Recipes so it holds before a run starts too,
+    // when ExpandedList still holds the previous run's expansion.
+    internal static int PlannedCrafts(NewCraftingList list, uint item)
+        => PlannedCraftsPure(list.Recipes.Select(r => (
+                LuminaSheets.RecipeSheet!.TryGetValue(r.ID, out var rec) ? rec.ItemResult.RowId : 0u,
+                r.Quantity,
+                r.ListItemOptions is { Skipping: true })), item);
+
+    // Mirrored verbatim into ResumeFix.Tests/SkipRuleTests.cs -- keep both in sync.
+    internal static int PlannedCraftsPure(IEnumerable<(uint result, int quantity, bool skipping)> rows, uint item)
+        => rows.Where(r => !r.skipping && r.result == item).Sum(r => r.quantity);
+
     // materials = CraftingListFunctions.Materials (one-tier consumption map).
     // Returns net item-units still needed (already minus inventory+retainer).
     internal static int CorrectedRemainingRuntime(NewCraftingList list, Recipe recipe, IReadOnlyDictionary<uint, int> materials)
     {
         uint item = recipe.ItemResult.RowId;
-        int literalTarget = list.ExpandedList.Count(x =>
-            LuminaSheets.RecipeSheet!.TryGetValue(x, out var r) && r.ItemResult.RowId == item)
-            * recipe.AmountResult;
+        int literalTarget = PlannedCrafts(list, item) * recipe.AmountResult;
         int fullDemand = materials.TryGetValue(item, out var d) ? d : 0;
         int directSubmit = Math.Max(0, literalTarget - fullDemand);
 
@@ -279,9 +290,7 @@ internal static class ResumeFix
     internal static int CorrectedRemainingUI(Ingredient ing)
     {
         uint item = ing.Data.RowId;
-        int literalTarget = ing.OriginList.ExpandedList.Count(x =>
-            LuminaSheets.RecipeSheet!.TryGetValue(x, out var r) && r.ItemResult.RowId == item)
-            * (ing.CanBeCrafted ? ing.CraftedRecipe.AmountResult : 1);
+        int literalTarget = PlannedCrafts(ing.OriginList, item) * (ing.CanBeCrafted ? ing.CraftedRecipe.AmountResult : 1);
         int directSubmit = Math.Max(0, literalTarget - ing.Required);
 
         var (recipeInfo, consumersOfItem) = BuildGraph(ing.OriginList);

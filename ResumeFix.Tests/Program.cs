@@ -374,6 +374,7 @@ WorkshopQuantityTests.Run(ref passed, ref failed);
 WorkshopPresetSerializationTests.Run(ref passed, ref failed);
 WorkshopExplosionTests.Run(ref passed, ref failed);
 AuditMathTests.Run(ref passed, ref failed);
+SkipRuleTests.Run(ref passed, ref failed);
 
 Console.WriteLine();
 Console.WriteLine($"Results: {passed} passed, {failed} failed.");

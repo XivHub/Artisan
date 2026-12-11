@@ -42,12 +42,7 @@ namespace Artisan.CraftingLists
                     continue;
 
                 total++;
-                if (!list.SkipIfEnough)
-                    continue;
-
-                var result = recipe.ItemResult.RowId;
-                var wanted = !list.SkipLiteral && materials.TryGetValue(result, out var used) ? used : entry.Quantity * recipe.AmountResult;
-                if (wanted <= CraftingListUI.NumberOfIngredient(result))
+                if (list.SkipIfEnough && CraftingListFunctions.HoldsEnough(list, recipe, materials, CraftingListUI.NumberOfIngredient))
                     skipped++;
             }
 
@@ -70,9 +65,7 @@ namespace Artisan.CraftingLists
                 if (!LuminaSheets.RecipeSheet!.TryGetValue(entry.ID, out var recipe))
                     continue;
 
-                var result = recipe.ItemResult.RowId;
-                var wanted = !list.SkipLiteral && materials.TryGetValue(result, out var used) ? used : entry.Quantity * recipe.AmountResult;
-                if (wanted <= CraftingListUI.NumberOfIngredient(result))
+                if (CraftingListFunctions.HoldsEnough(list, recipe, materials, CraftingListUI.NumberOfIngredient))
                     skipped.Add(entry.ID);
             }
 
@@ -195,12 +188,8 @@ namespace Artisan.CraftingLists
 
                 var result = recipe.ItemResult.RowId;
                 var produced = entry.Quantity * recipe.AmountResult;
-                if (list.SkipIfEnough)
-                {
-                    var wanted = !list.SkipLiteral && materials.TryGetValue(result, out var used) ? used : produced;
-                    if (wanted <= OnHand(result))
-                        continue;
-                }
+                if (list.SkipIfEnough && CraftingListFunctions.HoldsEnough(list, recipe, materials, OnHand))
+                    continue;
 
                 foreach (var ingredient in recipe.Ingredients().Where(x => x.Amount > 0 && x.Item.RowId != 0))
                 {

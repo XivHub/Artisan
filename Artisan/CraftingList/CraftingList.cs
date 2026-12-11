@@ -184,6 +184,28 @@ namespace Artisan.CraftingLists
             list.ID = proposedRNG;
         }
 
+        /// <summary>
+        ///     Whether a list that skips what it already has enough of skips this recipe. The target is what the
+        ///     list's recipes consume of the result, or what the list makes of it when nothing consumes it. A list
+        ///     with literal quantities (FC workshop) instead needs its result held for what is submitted directly
+        ///     plus what its unfinished crafts still consume, counting retainers (<see cref="ResumeFix"/>).
+        ///     The run and the list's preflight both decide with this, so they agree.
+        /// </summary>
+        /// <param name="held">How many of an item count as held, for lists without literal quantities.</param>
+        internal static bool HoldsEnough(NewCraftingList list, Recipe recipe, IReadOnlyDictionary<uint, int> materials, Func<uint, int> held)
+        {
+            if (list.SkipLiteral)
+                return ResumeFix.CorrectedRemainingRuntime(list, recipe, materials) <= 0;
+
+            var result = recipe.ItemResult.RowId;
+            int? consumed = materials.TryGetValue(result, out var used) ? used : null;
+            return HoldsEnoughPure(consumed, ResumeFix.PlannedCrafts(list, result), recipe.AmountResult, held(result));
+        }
+
+        // Mirrored verbatim into ResumeFix.Tests/SkipRuleTests.cs -- keep both in sync.
+        internal static bool HoldsEnoughPure(int? consumedByList, int plannedCrafts, int amountResult, int held)
+            => (consumedByList ?? plannedCrafts * amountResult) <= held;
+
         public static Dictionary<uint, int> ListMaterials(this NewCraftingList list)
         {
             var output = new Dictionary<uint, int>();
@@ -360,9 +382,7 @@ namespace Artisan.CraftingLists
 
             if (selectedList.SkipIfEnough && (preparing || !isCrafting))
             {
-                var ItemId = recipe.ItemResult.RowId;
-                int numMats = selectedList.SkipIfEnough && selectedList.SkipLiteral ? ResumeFix.CorrectedRemainingRuntime(selectedList, recipe, Materials) : (!selectedList.SkipLiteral && Materials.TryGetValue(recipe.ItemResult.RowId, out var listMats) ? listMats : selectedList.ExpandedList.Count(x => LuminaSheets.RecipeSheet[x].ItemResult.RowId == ItemId) * recipe.AmountResult);
-                if ((selectedList.SkipIfEnough && selectedList.SkipLiteral) ? numMats <= 0 : numMats <= CraftingListUI.NumberOfIngredient(recipe.ItemResult.RowId))
+                if (HoldsEnough(selectedList, recipe, Materials, CraftingListUI.NumberOfIngredient))
                 {
                     DuoLog.Information(string.Format(ListsStrings.SkippingXDueToHavingEnoughIn, recipe.ItemResult.Localized().Name.ToDalamudString()));
 
